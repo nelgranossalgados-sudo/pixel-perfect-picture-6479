@@ -1,0 +1,3 @@
+CREATE OR REPLACE FUNCTION public.limit_admins() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN PERFORM pg_advisory_xact_lock(714932); IF (SELECT count(*) FROM public.user_roles WHERE role='admin' AND user_id<>NEW.user_id)>=3 THEN RAISE EXCEPTION 'Limite de três pessoas autorizadas'; END IF; RETURN NEW; END $$;
+INSERT INTO public.admin_emails VALUES('cavalheirodirecao@gmail.com'),('adriana.verbo20@gmail.com') ON CONFLICT DO NOTHING;
+INSERT INTO public.user_roles(user_id,role) SELECT id,'admin' FROM auth.users WHERE email_confirmed_at IS NOT NULL AND lower(email) IN ('cavalheirodirecao@gmail.com','adriana.verbo20@gmail.com') ON CONFLICT DO NOTHING;
