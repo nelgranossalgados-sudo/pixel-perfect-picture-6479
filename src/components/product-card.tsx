@@ -33,7 +33,19 @@ export function ProductCard({
               ? "Uma receita para compartilhar."
               : "Feito artesanalmente, do nosso jeito.")}
         </p>
-        {product.variants.length > 1 && (
+        {product.category === "Tortas salgadas" && product.variants.length > 1 && (
+          <fieldset className="variant-options">
+            <legend>Escolha o tamanho</legend>
+            {product.variants.map((v) => (
+              <label className="variant-option" key={v.name}>
+                <input type="radio" name={`size-${product.id}`} value={v.name} checked={size === v.name} onChange={() => setSize(v.name)} />
+                <span>{v.name}{v.name === "Média" ? " · 1,2 kg" : v.name === "Grande" ? " · 2,4 kg" : ""}</span>
+                <strong>{money(v.price)}</strong>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {product.category !== "Tortas salgadas" && product.variants.length > 1 && (
           <select
             className="variant-select"
             aria-label={`Tamanho de ${product.name}`}
@@ -41,7 +53,7 @@ export function ProductCard({
             onChange={(e) => setSize(e.target.value)}
           >
             {product.variants.map((v) => (
-              <option key={v.name}>
+              <option key={v.name} value={v.name}>
                 {v.name}{" "}
                 {v.name === "Média"
                   ? "· aprox. 1,2 kg"

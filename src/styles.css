@@ -393,6 +393,12 @@ h2,
   color: var(--muted-foreground);
   margin: 6px 0 12px;
 }
+.variant-options { border: 0; padding: 0; margin: 0 0 12px; }
+.variant-options legend { font-weight: 600; margin-bottom: 6px; }
+.variant-option { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 6px; cursor: pointer; }
+.variant-option span { flex: 1; }
+.variant-option input { accent-color: #8e1f1f; }
+.variant-option:has(input:checked) { outline: 2px solid #8e1f1f; }
 .variant-select {
   width: 100%;
   padding: 7px;
