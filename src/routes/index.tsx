@@ -65,7 +65,7 @@ function Home() {
     setItems((prev) => {
       const found = prev.find((i) => i.product_id === item.product_id && i.size === item.size);
       return found
-        ? prev.map((i) => (i === found ? { ...i, quantity: i.quantity + 1 } : i))
+        ? prev.map((i) => (i === found ? { ...i, quantity: Math.min(100000, i.quantity + item.quantity) } : i))
         : [...prev, item];
     });
   }

@@ -11,6 +11,9 @@ export function ProductCard({
   onAdd: (item: CartItem) => void;
 }) {
   const [size, setSize] = useState(product.variants[0]?.name ?? "");
+  const [quantity, setQuantity] = useState("1");
+  const quantityNumber = Number(quantity);
+  const validQuantity = Number.isInteger(quantityNumber) && quantityNumber >= 1 && quantityNumber <= 100000;
   const variant = product.variants.find((v) => v.name === size) ?? product.variants[0];
   if (!variant) return null;
   return (
@@ -67,6 +70,21 @@ export function ProductCard({
         {product.video_url && (
           <video src={product.video_url} controls preload="none" className="mb-3 w-full" />
         )}
+        {product.category !== "Tortas salgadas" && (
+          <label className="product-quantity">
+            Quantidade
+            <input
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max="100000"
+              step="1"
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+              aria-label={`Quantidade de ${product.name}`}
+            />
+          </label>
+        )}
         <div className="product-bottom">
           <div className="product-price">
             {money(variant.price)}
@@ -76,13 +94,14 @@ export function ProductCard({
           </div>
           <Button
             className="add-button"
+            disabled={product.category !== "Tortas salgadas" && !validQuantity}
             onClick={() =>
               onAdd({
                 product_id: product.id,
                 name: product.name,
                 size: variant.name,
                 price: variant.price,
-                quantity: 1,
+                quantity: product.category === "Tortas salgadas" ? 1 : quantityNumber,
               })
             }
           >
