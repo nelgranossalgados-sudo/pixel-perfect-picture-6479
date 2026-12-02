@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep catalog and order validation in browser-safe shared modules; store all money as integer cents to avoid rounding drift.
+- Read the public catalog through a publishable server client, and create orders through a validated server function that rechecks database prices before saving and notifying.
+- Authorize administration through protected user_roles and a service-only email allowlist; never trust browser state or user metadata for access.
+- Preserve original orders and record changes with a database trigger so every editing path maintains an audit trail.
+- Store uploaded product media in a private bucket and generate short-lived public-catalog media links only for active products because public buckets are blocked by workspace policy.
+- Aggregate dashboard metrics in an authenticated SQL function and paginate order lists to avoid Data API row limits.

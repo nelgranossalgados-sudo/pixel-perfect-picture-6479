@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796252989751,
+      "tag": "0000_nelgrano_catalog_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796253038948,
+      "tag": "0001_authorized_admin_and_media",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796253225514,
+      "tag": "0002_admin_order_summary",
+      "breakpoints": true
+    }
+  ]
+}
