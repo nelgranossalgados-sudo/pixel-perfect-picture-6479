@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { money, type Product, type CartItem } from "@/lib/catalog";
-import { categoryImages } from "@/lib/images";
+import { productImage } from "@/lib/images";
 export function ProductCard({
   product,
   onAdd,
@@ -20,7 +20,7 @@ export function ProductCard({
     <article className="product-card">
       <div className="product-photo">
         <img
-          src={product.image_url ?? categoryImages[product.category]}
+          src={product.image_url ?? productImage(product.category, product.name)}
           alt={product.name}
           loading="lazy"
         />
