@@ -27,6 +27,52 @@ export type Database = {
         }
         Relationships: []
       }
+      business_settings: {
+        Row: {
+          id: string
+          instagram_handle: string
+          instagram_url: string
+          opening_hours: NonNullable<Json>
+          pickup_city: string
+          pickup_complement: string
+          pickup_neighborhood: string
+          pickup_number: string
+          pickup_state: string
+          pickup_street: string
+          updated_at: string
+          whatsapp_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          instagram_handle: string
+          instagram_url: string
+          opening_hours: NonNullable<Json>
+          pickup_city: string
+          pickup_complement?: string
+          pickup_neighborhood: string
+          pickup_number: string
+          pickup_state: string
+          pickup_street: string
+          updated_at?: string
+          whatsapp_number: string
+        }
+        Update: {
+          id?: string
+          instagram_handle?: string
+          instagram_url?: string
+          opening_hours?: NonNullable<Json>
+          pickup_city?: string
+          pickup_complement?: string
+          pickup_neighborhood?: string
+          pickup_number?: string
+          pickup_state?: string
+          pickup_street?: string
+          updated_at?: string
+          whatsapp_number?: string
+        }
+        Relationships: []
+      }
       order_history: {
         Row: {
           after_data: NonNullable<Json>
@@ -97,6 +143,25 @@ export type Database = {
           subtotal?: number
           webhook_error?: string | null
           webhook_status?: string
+        }
+        Relationships: []
+      }
+      private_settings: {
+        Row: {
+          datacrazy_webhook_url: string
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          datacrazy_webhook_url: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          datacrazy_webhook_url?: string
+          id?: string
+          updated_at?: string
         }
         Relationships: []
       }

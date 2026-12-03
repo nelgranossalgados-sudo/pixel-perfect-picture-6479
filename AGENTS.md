@@ -36,3 +36,4 @@ use the editor.
 - Preserve original orders and record changes with a database trigger so every editing path maintains an audit trail.
 - Store uploaded product media in a private bucket and generate short-lived public-catalog media links only for active products because public buckets are blocked by workspace policy.
 - Aggregate dashboard metrics in an authenticated SQL function and paginate order lists to avoid Data API row limits.
+- Company public info lives in single-row public.business_settings (id='main'); private config like the Data Crazy webhook lives in public.private_settings, admin/service-only — never expose it to the browser.
