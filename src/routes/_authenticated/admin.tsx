@@ -12,7 +12,9 @@ import {
   saveHoliday,
   updateOrder,
   getHistory,
+  saveBusinessSettings, saveWebhook, testWebhook,
 } from "@/lib/shop.functions";
+import { businessSchema, dayLabels, type BusinessSettings } from "@/lib/business-settings";
 import {
   money,
   subtotal,
@@ -52,6 +54,40 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: Admin,
 });
 type Order = Awaited<ReturnType<typeof getAdminData>>["orders"][number];
+function BusinessEditor({ initial, onSaved }: { initial: BusinessSettings; onSaved: () => Promise<void> }) {
+  const [settings, setSettings] = useState(initial);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = useServerFn(saveBusinessSettings);
+  const saveUrl = useServerFn(saveWebhook);
+  const sendTest = useServerFn(testWebhook);
+  const fields = [
+    ["instagram_handle", "Instagram (@)"], ["instagram_url", "Link do Instagram"], ["whatsapp_number", "WhatsApp (DDI e DDD, somente números)"],
+    ["pickup_street", "Rua"], ["pickup_number", "Número"], ["pickup_complement", "Complemento"], ["pickup_neighborhood", "Bairro"], ["pickup_city", "Cidade"], ["pickup_state", "Estado (UF)"],
+  ] as const;
+  async function run(action: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    try { await action(); toast.success(success); } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível concluir a operação."); } finally { setBusy(false); }
+  }
+  return <section className="space-y-6 max-w-3xl">
+    <h2>Configurações da empresa</h2>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void run(async () => { const parsed = businessSchema.safeParse(settings); if (!parsed.success) throw new Error("Confira os campos e horários informados."); await save({ data: parsed.data }); await onSaved(); }, "Configurações salvas."); }}>
+      <div className="form-grid">{fields.map(([key, label]) => <label className="field" key={key}>{label}<input value={settings[key]} onChange={(e) => setSettings({ ...settings, [key]: key === "pickup_state" ? e.target.value.toUpperCase() : e.target.value })} required={key !== "pickup_complement"} /></label>)}</div>
+      <h3>Horário de funcionamento</h3>
+      {settings.opening_hours.map((h, i) => <div key={h.day} className="flex flex-wrap items-center gap-3">
+        <label className="min-w-32"><input type="checkbox" checked={h.open} onChange={(e) => setSettings({ ...settings, opening_hours: settings.opening_hours.map((x, n) => n === i ? { ...x, open: e.target.checked, opens_at: e.target.checked ? x.opens_at ?? "08:00" : null, closes_at: e.target.checked ? x.closes_at ?? "17:00" : null } : x) })} /> {dayLabels[i]}</label>
+        {h.open && <><label>Abre <input type="time" value={h.opens_at ?? ""} required onChange={(e) => setSettings({ ...settings, opening_hours: settings.opening_hours.map((x, n) => n === i ? { ...x, opens_at: e.target.value } : x) })} /></label><label>Fecha <input type="time" value={h.closes_at ?? ""} required onChange={(e) => setSettings({ ...settings, opening_hours: settings.opening_hours.map((x, n) => n === i ? { ...x, closes_at: e.target.value } : x) })} /></label></>}
+      </div>)}
+      <Button type="submit" disabled={busy}>Salvar dados da empresa</Button>
+    </form>
+    <div className="space-y-3 border-t pt-6"><h3>Integração Data Crazy</h3><p>A URL atual é mantida no servidor. Informe uma nova URL somente para substituí-la.</p>
+      <label className="field">Nova URL do webhook<input type="password" value={url} onChange={(e) => setUrl(e.target.value)} autoComplete="off" placeholder="https://api.datacrazy.io/..." /></label>
+      <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy || !url} onClick={() => void run(async () => { await saveUrl({ data: { url } }); setUrl(""); }, "Webhook atualizado.")}>Salvar nova URL</Button>
+      <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => sendTest(), "Teste aceito pelo Data Crazy. Confira a notificação.")}>Enviar teste do webhook salvo</Button></div>
+      <p>O teste envia uma mensagem identificada como teste e não cria pedido no site.</p>
+    </div>
+  </section>;
+}
 type Summary = {
   count: number;
   sales: number;
@@ -144,7 +180,7 @@ function Admin() {
       </header>
       <h1 className="text-4xl">Cuidando de cada encomenda.</h1>
       <div className="admin-tabs">
-        {["Visão geral", "Pedidos", "Cardápio", "Destaque de festas"].map((t) => (
+        {["Visão geral", "Pedidos", "Cardápio", "Destaque de festas", "Configurações"].map((t) => (
           <Button key={t} variant={tab === t ? "default" : "ghost"} onClick={() => setTab(t)}>
             {t}
           </Button>
@@ -341,6 +377,7 @@ function Admin() {
           }}
         />
       )}
+      {tab === "Configurações" && <BusinessEditor initial={data.business} onSaved={refresh} />}
       {product && (
         <ProductEditor
           product={product}

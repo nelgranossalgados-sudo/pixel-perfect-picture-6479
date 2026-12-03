@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { businessSchema, pickupAddress } from "./business-settings";
 import {
   orderSchema,
   variantSchema,
@@ -27,9 +28,10 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async () => 
       },
     },
   });
-  const [p, s] = await Promise.all([
+  const [p, s, b] = await Promise.all([
     db.from("products").select("*").eq("active", true).order("sort_order").limit(500),
     db.from("site_settings").select("*").eq("id", "holiday").single(),
+    db.from("business_settings").select("*").eq("id", "main").single(),
   ]);
   if (p.error) throw new Error("Não foi possível carregar o cardápio.");
   const products = (p.data ?? []).map((p) => ({
@@ -52,12 +54,16 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async () => 
       if (p.video_url?.startsWith("storage:")) p.video_url = urls.get(p.video_url.slice(8)) ?? null;
     }
   }
-  return { products, holiday: s.data };
+  if (b.error) throw new Error("Não foi possível carregar as informações da empresa.");
+  return { products, holiday: s.data, business: businessSchema.parse(b.data) };
 });
 export const placeOrder = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => orderSchema.parse(v))
   .handler(async ({ data }) => {
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const businessResult = await db.from("business_settings").select("*").eq("id", "main").single();
+    if (businessResult.error) throw new Error("Não foi possível carregar os dados da empresa.");
+    const business = businessSchema.parse(businessResult.data);
     const prior = await db
       .from("orders")
       .select("id,items,subtotal,webhook_status")
@@ -70,7 +76,8 @@ export const placeOrder = createServerFn({ method: "POST" })
         items,
         subtotal: prior.data.subtotal,
         notified: prior.data.webhook_status === "sent",
-        message: whatsappMessage(prior.data.id, data.customer, items),
+        message: whatsappMessage(prior.data.id, data.customer, items, pickupAddress(business)),
+        whatsapp: business.whatsapp_number,
       };
     }
     const { data: products, error } = await db
@@ -119,13 +126,17 @@ export const placeOrder = createServerFn({ method: "POST" })
     let notified = false;
     let failure: string | null = null;
     try {
+      const config = await db.from("private_settings").select("datacrazy_webhook_url").eq("id", "main").single();
+      if (config.error || !config.data) throw new Error("Configuração indisponível");
+      const webhook = safeWebhook(config.data.datacrazy_webhook_url);
       const response = await fetch(
-        "https://api.datacrazy.io/v1/crm/api/crm/integrations/webhook/business/45bf4308-8600-46c3-af20-7f2e53093c23",
+        webhook,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(12000),
+          redirect: "error",
         },
       );
       notified = response.ok;
@@ -142,9 +153,40 @@ export const placeOrder = createServerFn({ method: "POST" })
       items,
       subtotal: total,
       notified,
-      message: whatsappMessage(data.request_id, data.customer, items),
+      message: whatsappMessage(data.request_id, data.customer, items, pickupAddress(business)),
+      whatsapp: business.whatsapp_number,
     };
   });
+
+function safeWebhook(value: string) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.hostname !== "api.datacrazy.io" || url.port || url.username || url.password) throw new Error("Use uma URL HTTPS da api.datacrazy.io.");
+  return url.href;
+}
+
+export const saveBusinessSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => businessSchema.parse(v)).handler(async ({ data, context }) => {
+  const r = await context.supabase.from("business_settings").update({ ...data, opening_hours: data.opening_hours as unknown as Json }).eq("id", "main").select("id").single();
+  if (r.error) throw new Error("Não foi possível salvar as configurações.");
+  return true;
+});
+export const saveWebhook = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((v: unknown) => z.object({ url: z.string().min(1) }).parse(v)).handler(async ({ data, context }) => {
+  const url = safeWebhook(data.url);
+  const r = await context.supabase.from("private_settings").update({ datacrazy_webhook_url: url }).eq("id", "main").select("id").single();
+  if (r.error) throw new Error("Não foi possível salvar o webhook.");
+  return true;
+});
+export const testWebhook = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  const role = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
+  if (role.error || !role.data) throw new Error("Acesso não autorizado.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const config = await supabaseAdmin.from("private_settings").select("datacrazy_webhook_url").eq("id", "main").single();
+  if (config.error || !config.data) throw new Error("Webhook não configurado.");
+  try {
+    const response = await fetch(safeWebhook(config.data.datacrazy_webhook_url), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "test", test: true, message: "TESTE de conexão do site Nelgrano — não é um pedido.", timestamp: new Date().toISOString() }), signal: AbortSignal.timeout(12000), redirect: "error" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return true;
+  } catch { throw new Error("Falha ao enviar o teste. Verifique o webhook e tente novamente."); }
+});
 export const getAdminData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -153,7 +195,7 @@ export const getAdminData = createServerFn({ method: "POST" })
       _role: "admin",
     });
     if (!role) throw new Error("Este e-mail não está autorizado a acessar o painel.");
-    const [products, orders, settings] = await Promise.all([
+    const [products, orders, settings, business] = await Promise.all([
       context.supabase.from("products").select("*").order("sort_order").limit(500),
       context.supabase
         .from("orders")
@@ -161,8 +203,9 @@ export const getAdminData = createServerFn({ method: "POST" })
         .order("created_at", { ascending: false })
         .limit(100),
       context.supabase.from("site_settings").select("*").eq("id", "holiday").single(),
+      context.supabase.from("business_settings").select("*").eq("id", "main").single(),
     ]);
-    if (products.error || orders.error) throw new Error("Não foi possível carregar o painel.");
+    if (products.error || orders.error || business.error) throw new Error("Não foi possível carregar o painel.");
     return {
       products: (products.data ?? []).map((p) => ({
         ...p,
@@ -170,6 +213,7 @@ export const getAdminData = createServerFn({ method: "POST" })
       })),
       orders: orders.data ?? [],
       holiday: settings.data,
+      business: businessSchema.parse(business.data),
     };
   });
 export const saveProduct = createServerFn({ method: "POST" })

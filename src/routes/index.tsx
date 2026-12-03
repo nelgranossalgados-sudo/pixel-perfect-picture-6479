@@ -19,6 +19,7 @@ import { ProductCard } from "@/components/product-card";
 import { OrderDrawer } from "@/components/order-drawer";
 import { getCatalog } from "@/lib/shop.functions";
 import { categories, type CartItem } from "@/lib/catalog";
+import { pickupAddress, hoursText } from "@/lib/business-settings";
 import hero from "@/assets/hero.asset.json";
 const catalogQuery = queryOptions({
   queryKey: ["catalog"],
@@ -51,6 +52,7 @@ export const Route = createFileRoute("/")({
 });
 function Home() {
   const { data } = useSuspenseQuery(catalogQuery);
+  const business = data.business;
   const [category, setCategory] = useState("Tortas salgadas");
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<CartItem[]>([]);
@@ -85,7 +87,7 @@ function Home() {
           <Button variant="link" onClick={scrollMenu}>
             Nosso cardápio
           </Button>
-          <a href="https://www.instagram.com/nelgranossalgados/" target="_blank" rel="noreferrer">
+          <a href={business.instagram_url} target="_blank" rel="noreferrer">
             Instagram
             <ArrowUpRight className="inline size-3 ml-1" />
           </a>
@@ -103,7 +105,7 @@ function Home() {
             alt="Torta artesanal dourada com uma fatia servida"
           />
           <div className="container-wide hero-inner">
-            <div className="eyebrow">Artesanal de verdade · Caruaru, PE</div>
+            <div className="eyebrow">Artesanal de verdade · {business.pickup_city}, {business.pickup_state}</div>
             <h1>NELGRANO</h1>
             <p className="hero-subtitle">Tortas e salgados artesanais</p>
             <p className="hero-description">
@@ -120,7 +122,7 @@ function Home() {
                 className="h-11 bg-transparent text-primary-foreground border-primary-foreground/40"
                 asChild
               >
-                <a href="https://wa.me/5581997261968" target="_blank" rel="noreferrer">
+                <a href={`https://wa.me/${business.whatsapp_number}`} target="_blank" rel="noreferrer">
                   <MessageCircle />
                   Fale com a gente
                 </a>
@@ -141,7 +143,7 @@ function Home() {
             <Truck />
             <div>
               <strong>Entrega ou retirada</strong>
-              <span>Em Caruaru e região, a combinar</span>
+              <span>Em {business.pickup_city} e região, a combinar</span>
             </div>
           </div>
           <div className="trust-item">
@@ -244,27 +246,25 @@ function Home() {
             <div>
               <h3>Venha nos encontrar</h3>
               <p>
-                Rua Plácido de Castro, 50 — Caiúca
+                {pickupAddress(business)}
                 <br />
-                Caruaru–PE
-                <br />
-                Segunda a sexta, das 8h às 17h
+                {hoursText(business)}
               </p>
             </div>
             <div>
               <h3>Vamos conversar?</h3>
-              <a href="https://wa.me/5581997261968" target="_blank" rel="noreferrer">
+              <a href={`https://wa.me/${business.whatsapp_number}`} target="_blank" rel="noreferrer">
                 <MessageCircle className="inline size-4 mr-2" />
-                (81) 99726-1968
+                +{business.whatsapp_number}
               </a>
               <br />
               <a
-                href="https://www.instagram.com/nelgranossalgados/"
+                href={business.instagram_url}
                 target="_blank"
                 rel="noreferrer"
               >
                 <Instagram className="inline size-4 mr-2" />
-                @nelgranossalgados
+                {business.instagram_handle}
               </a>
               <p className="mt-2">Pix ou dinheiro · Entrega a combinar</p>
             </div>
@@ -286,7 +286,7 @@ function Home() {
           </Button>
         </div>
       )}
-      {open && <OrderDrawer items={items} setItems={setItems} onClose={() => setOpen(false)} />}
+      {open && <OrderDrawer business={business} items={items} setItems={setItems} onClose={() => setOpen(false)} />}
     </>
   );
 }

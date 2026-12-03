@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { customerSchema, money, subtotal, type Customer, type CartItem } from "@/lib/catalog";
 import { placeOrder } from "@/lib/shop.functions";
+import { hoursText, pickupAddress, type BusinessSettings } from "@/lib/business-settings";
 const initial: Customer = {
   name: "",
   phone: "",
@@ -32,16 +33,18 @@ const initial: Customer = {
   notes: "",
 };
 export function OrderDrawer({
+  business,
   items,
   setItems,
   onClose,
 }: {
+  business: BusinessSettings;
   items: CartItem[];
   setItems: (i: CartItem[]) => void;
   onClose: () => void;
 }) {
   const [step, setStep] = useState(0);
-  const [customer, setCustomer] = useState(initial);
+  const [customer, setCustomer] = useState(() => ({ ...initial, city: business.pickup_city }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Awaited<ReturnType<typeof placeOrder>> | null>(null);
@@ -96,7 +99,7 @@ export function OrderDrawer({
       setResult(r);
       setItems([]);
       window.open(
-        `https://wa.me/5581997261968?text=${encodeURIComponent(r.message)}`,
+        `https://wa.me/${r.whatsapp}?text=${encodeURIComponent(r.message)}`,
         "_blank",
         "noopener,noreferrer",
       );
@@ -141,7 +144,7 @@ export function OrderDrawer({
               </p>
               <Button asChild size="lg">
                 <a
-                  href={`https://wa.me/5581997261968?text=${encodeURIComponent(result.message)}`}
+                  href={`https://wa.me/${result.whatsapp}?text=${encodeURIComponent(result.message)}`}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -255,15 +258,14 @@ export function OrderDrawer({
                       </>
                     ) : (
                       <div className="notice col-span-2">
-                        Retirada: Rua Plácido de Castro, 50 — Caiúca, Caruaru–PE.
+                        Retirada: {pickupAddress(business)}.
                       </div>
                     )}
                     {field("date", "Data desejada", "date")}
                     {field("time", "Horário desejado", "time")}
                   </div>
                   <div className="notice">
-                    Encomendas com pelo menos 24 horas de antecedência. Atendimento: segunda a
-                    sexta, das 8h às 17h. Datas e horários serão combinados com a equipe;
+                    Encomendas com pelo menos 24 horas de antecedência. Atendimento: {hoursText(business)}. Datas e horários serão combinados com a equipe;
                     disponibilidade em feriados sob confirmação. Congelado e pronto têm os mesmos
                     preços e prazo.
                   </div>
